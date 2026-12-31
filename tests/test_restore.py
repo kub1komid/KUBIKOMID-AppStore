@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as td:
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
     base=f'http://127.0.0.1:{port}/api/mobile/'
-    process=subprocess.Popen([sys.executable,str(APP/'server.py'),'--db',str(live),'--port',str(port),'--strict-port','--no-browser'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    process=subprocess.Popen([sys.executable,str(APP/'store_start.py'),'--db',str(live),'--port',str(port)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     a=Client(base);other=Client(base);pet=Client(base)
     try:
         for _ in range(100):
@@ -110,4 +110,16 @@ with tempfile.TemporaryDirectory() as td:
         process.terminate();process.wait(timeout=60)
     with sqlite3.connect(live) as c:
         assert json.loads(c.execute('SELECT data FROM tx').fetchone()[0])['jumlah']==22
+    process=subprocess.Popen([sys.executable,str(APP/'store_start.py'),'--db',str(live),'--port',str(port)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(100):
+            try:
+                if a.request('status')[0]==200:break
+            except OSError:pass
+            time.sleep(.1)
+        else:raise AssertionError('Store server did not restart')
+        a.login('backupadmin',oldpw)
+        assert a.request('transactions')[1][0]['jumlah']==22
+    finally:
+        process.terminate();process.wait(timeout=60)
 print('PASS: restore HTTP, preview and cancel, admin + CSRF, incompatible/trigger rejection, password checks, full restore, verified safety backup, session invalidation, no replay, persistence.')

@@ -24,6 +24,7 @@ def ready():
             if c==200:return v
         except (OSError,ValueError):pass
         time.sleep(1)
+    docker('logs','--tail','60',test_id,check=False)
     raise RuntimeError('Container HTTP startup timed out.')
 try:
     docker('volume','create',volume);created=True
@@ -57,6 +58,8 @@ try:
     assert len(request('users')[1])==1
     assert any(x['name']==result['safetyBackup'] for x in request('scheduled-backups')[1])
     docker('restart',test_id)
+    port=docker('port',test_id,'8082/tcp',capture=True).stdout.strip().split(':')[-1]
+    url=f'http://127.0.0.1:{port}/api/mobile/'
     assert not ready()['needsSetup']
     code,login=request('login',{'name':'admin','password':pw});assert code==200
     csrf=login['csrf']
