@@ -1,0 +1,78 @@
+# SOURCE TEMPLATE: built by scripts/build_store.py before publishing catalogue.
+# Do not add this source archive directly to CasaOS.
+name: kubikomid-sbi-pallet
+services:
+  app:
+    image: docker.io/__DOCKERHUB_USER__/sbi-pallet-management:3.6.3-store.1
+    container_name: kubikomid-sbi-pallet
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    user: "10001:10001"
+    environment:
+      TZ: Asia/Jakarta
+      SBI_DOCKER: "1"
+      SBI_STORE: "1"
+      SBI_WA_API_VERSION: ""
+      SBI_WA_PHONE_NUMBER_ID: ""
+      SBI_WA_ACCESS_TOKEN: ""
+      SBI_WA_APPROVAL_TEMPLATE: ""
+      SBI_WA_APPROVAL_LANGUAGE: id
+    ports:
+      - target: 8082
+        published: "8182"
+        protocol: tcp
+    volumes:
+      - store_data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; r=json.load(urllib.request.urlopen('http://127.0.0.1:8082/api/mobile/status',timeout=5)); assert r['version']=='3.6.3' and isinstance(r['needsSetup'],bool)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    x-casaos:
+      ports:
+        - container: "8082"
+          description:
+            en_us: Web interface
+      volumes:
+        - container: /data
+          description:
+            en_us: Persistent application database
+volumes:
+  store_data:
+    name: kubikomid_sbi_pallet_store_data
+x-casaos:
+  id: com.kubikomid.sbipallet
+  main: app
+  title:
+    en_us: SBI Pallet Management
+    en_US: SBI Pallet Management
+    id_ID: SBI Pallet Management
+  tagline:
+    en_us: Pallet loans, returns and warehouse monitoring
+    en_US: Pallet loans, returns and warehouse monitoring
+    id_ID: Peminjaman, pengembalian dan monitoring pallet
+  description:
+    en_us: "Mobile-first pallet management with OCR, A5 receipts, approvals, Excel reports and outstanding tracking. New independent database. First admin requires a one-time setup code."
+    en_US: "Mobile-first pallet management with OCR, A5 receipts, approvals, Excel reports and outstanding tracking. New independent database. First admin requires a one-time setup code."
+    id_ID: "Manajemen pallet mobile-first: OCR bukti muat, PDF A5, approval, Excel dan tracking outstanding. Database baru terpisah. Setup admin dilindungi kode sekali pakai."
+  developer: KUBIKOMID
+  author: KUBIKOMID
+  category: Productivity
+  architectures: [amd64, arm64]
+  icon: __ICON_URL__
+  version: "3.6.3-store.1"
+  index: /
+  port_map: "8182"
+  scheme: http
+  store_app_id: kubikomid-sbi-pallet
+  tips:
+    before_install:
+      en_us: "Fresh database, separate from older SBI installations. From the CasaOS host terminal: sudo docker exec kubikomid-sbi-pallet cat /data/.setup-code. Enter this one-time code and your own administrator password in the app. Do not expose HTTP publicly."
+      en_US: "Fresh database, separate from older SBI installations. From the CasaOS host terminal: sudo docker exec kubikomid-sbi-pallet cat /data/.setup-code. Enter this one-time code and your own administrator password in the app. Do not expose HTTP publicly."
+      id_ID: "Database baru terpisah dari SBI lama. Ambil kode setup dari terminal host: sudo docker exec kubikomid-sbi-pallet cat /data/.setup-code. Gunakan kode sekali pakai dan password buatan sendiri. Jangan buka HTTP ke internet."

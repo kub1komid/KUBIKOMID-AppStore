@@ -1,0 +1,13 @@
+.env
+.env.*
+!*.example
+*.db
+*.db-*
+*.sqlite*
+*.pyc
+__pycache__/
+data/
+backups/
+dist/
+.setup-code
+.store.lock

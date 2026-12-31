@@ -1,0 +1,97 @@
+name: KUBIKOMID App Store
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kubikomid-appstore-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: |
+          python -m pip install -r images/sbi-pallet/requirements.txt PyYAML==6.0.3
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+      - name: Native regression tests
+        run: python scripts/test_all.py
+      - name: Validate rendered catalogue and actual Compose
+        run: |
+          python scripts/build_store.py --dockerhub-user testaccount --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_SHA"
+          docker compose -f dist/docker-compose.yml config -q
+      - name: Build and test real Docker image
+        run: |
+          docker build -t sbi-pallet-store-ci:local images/sbi-pallet
+          python scripts/smoke_docker.py sbi-pallet-store-ci:local
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      DOCKERHUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+      IMAGE_TAG: "3.6.3-store.1"
+      STORE_TAG: "v1.0.0"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check release settings
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$DOCKERHUB_USER" =~ ^[a-z0-9][a-z0-9_-]{1,39}$ ]] || [[ -z "$DOCKERHUB_TOKEN" ]]; then
+            echo "Set Actions variable DOCKERHUB_USERNAME and secret DOCKERHUB_TOKEN first."
+            exit 1
+          fi
+          if gh release view "$STORE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. Bump store and image version for a new release."
+            exit 1
+          fi
+          python scripts/build_store.py --dockerhub-user "$DOCKERHUB_USER" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_SHA"
+          docker compose -f dist/docker-compose.yml config -q
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build and push tagged multi-architecture image
+        uses: docker/build-push-action@v6
+        with:
+          context: images/sbi-pallet
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: docker.io/${{ vars.DOCKERHUB_USERNAME }}/sbi-pallet-management:3.6.3-store.1
+          provenance: false
+      - name: Verify published image is publicly readable
+        run: |
+          set -euo pipefail
+          docker logout
+          docker manifest inspect "docker.io/$DOCKERHUB_USER/sbi-pallet-management:$IMAGE_TAG" > /tmp/image-manifest.json
+          python - <<'PY'
+          import json
+          m=json.load(open('/tmp/image-manifest.json'))
+          arches={x.get('platform',{}).get('architecture') for x in m.get('manifests',[]) if x.get('platform',{}).get('os')=='linux'}
+          assert {'amd64','arm64'}.issubset(arches), f'Missing architectures: {arches}'
+          print('Public amd64/arm64 manifest verified.')
+          PY
+      - name: Publish CasaOS catalogue release
+        run: |
+          set -euo pipefail
+          gh release create "$STORE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "KUBIKOMID App Store V1.0" \
+            --notes "SBI Pallet Management 3.6.3 Store Edition. Isolated fresh data volume; secure one-time admin setup. Add KUBIKOMID-AppStore.zip in CasaOS." \
+            dist/KUBIKOMID-AppStore.zip dist/docker-compose.yml dist/sbi-pallet-icon.png
