@@ -38,10 +38,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
+    environment: DOCKERHUB_USERNAME
     permissions:
       contents: write
     env:
-      DOCKERHUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+      DOCKERHUB_USER: kubikomid
       IMAGE_TAG: "3.6.3-store.1"
       STORE_TAG: "v1.0.0"
       GH_TOKEN: ${{ github.token }}
@@ -52,8 +53,12 @@ jobs:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ ! "$DOCKERHUB_USER" =~ ^[a-z0-9][a-z0-9_-]{1,39}$ ]] || [[ -z "$DOCKERHUB_TOKEN" ]]; then
-            echo "Set Actions variable DOCKERHUB_USERNAME and secret DOCKERHUB_TOKEN first."
+          if [[ "$DOCKERHUB_USER" != "kubikomid" ]]; then
+            echo "Unexpected Docker Hub username; expected kubikomid."
+            exit 1
+          fi
+          if [[ -z "$DOCKERHUB_TOKEN" ]]; then
+            echo "Missing DOCKERHUB_TOKEN in GitHub environment DOCKERHUB_USERNAME."
             exit 1
           fi
           if gh release view "$STORE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -66,7 +71,7 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
+          username: ${{ env.DOCKERHUB_USER }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build and push tagged multi-architecture image
         uses: docker/build-push-action@v6
@@ -74,7 +79,7 @@ jobs:
           context: images/sbi-pallet
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: docker.io/${{ vars.DOCKERHUB_USERNAME }}/sbi-pallet-management:3.6.3-store.1
+          tags: docker.io/${{ env.DOCKERHUB_USER }}/sbi-pallet-management:3.6.3-store.1
           provenance: false
       - name: Verify published image is publicly readable
         run: |
