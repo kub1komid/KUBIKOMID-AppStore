@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as td:
         proc=subprocess.Popen(cmd,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         for _ in range(100):
             try:
-                status=request(url,'status');assert status['version']=='3.6.3' and not status['local'] and not status['needsSetup']
+                status=request(url,'status');assert status['version']=='3.6.4' and not status['local'] and not status['needsSetup']
                 return proc
             except OSError:time.sleep(.05)
         proc.terminate();raise AssertionError('server startup failed')

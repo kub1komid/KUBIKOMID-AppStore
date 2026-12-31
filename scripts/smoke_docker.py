@@ -1,5 +1,5 @@
 """CI-only actual image smoke test; uses isolated temporary container and volume."""
-import json, os, secrets, subprocess, sys, time, urllib.request, urllib.error, uuid
+import http.cookiejar, json, os, secrets, subprocess, sys, time, urllib.request, urllib.error, uuid
 
 if os.environ.get('GITHUB_ACTIONS') != 'true':
     sys.exit('CI-only test: run on an isolated GitHub runner, not existing CasaOS.')
@@ -10,10 +10,12 @@ created=False
 started=False
 def docker(*args, capture=False, check=True):
     return subprocess.run(['docker',*args],check=check,text=True,capture_output=capture)
-def request(action,payload=None):
-    r=urllib.request.Request(url+action,data=json.dumps(payload).encode() if payload is not None else None,headers={'Content-Type':'application/json'})
+opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+csrf=""
+def request(action,payload=None,raw=None):
+    r=urllib.request.Request(url+action,data=raw if raw is not None else json.dumps(payload).encode() if payload is not None else None,headers={'Content-Type':'application/octet-stream' if raw is not None else 'application/json','X-CSRF':csrf})
     try:
-        with urllib.request.urlopen(r,timeout=3) as f:return f.status,json.load(f)
+        with opener.open(r,timeout=40) as f:return f.status,json.load(f) if "json" in f.headers["Content-Type"] else f.read()
     except urllib.error.HTTPError as e:return e.code,json.load(e)
 def ready():
     for _ in range(90):
@@ -42,9 +44,25 @@ try:
     port=docker('port',test_id,'8082/tcp',capture=True).stdout.strip().split(':')[-1]
     url=f'http://127.0.0.1:{port}/api/mobile/'
     assert not ready()['needsSetup']
-    assert request('login',{'name':'admin','password':pw})[0]==200
+    code,login=request('login',{'name':'admin','password':pw});assert code==200
+    csrf=login['csrf']
+    code,backup=request('backup-db');assert code==200 and backup.startswith(b'SQLite format 3')
+    assert request('users',{'name':'tempagent','role':'petugas','password':secrets.token_urlsafe(24),'fullName':'CI Temp'})[0]==201
+    code,preview=request('restore-preview',raw=backup);assert code==200 and preview['backup']['users']==1 and preview['current']['users']==2,(code,preview)
+    code,result=request('restore-apply',{'token':preview['token'],'confirm':'PULIHKAN','password':pw,'backupAdmin':'admin','backupPassword':pw})
+    assert code==200 and result['ok'],(code,result)
+    assert request('session')[0]==401
+    code,login=request('login',{'name':'admin','password':pw});assert code==200
+    csrf=login['csrf']
+    assert len(request('users')[1])==1
+    assert any(x['name']==result['safetyBackup'] for x in request('scheduled-backups')[1])
+    docker('restart',test_id)
+    assert not ready()['needsSetup']
+    code,login=request('login',{'name':'admin','password':pw});assert code==200
+    csrf=login['csrf']
+    assert len(request('users')[1])==1
     docker('exec',test_id,'python','server.py','--check-ocr')
-    print('PASS: real Docker image, non-root named volume, setup, restart persistence and OCR.')
+    print('PASS: real Docker image, non-root named volume, setup, restart persistence, backup upload/restore and OCR.')
 finally:
     if started:
         docker('rm','-f',test_id,check=False)

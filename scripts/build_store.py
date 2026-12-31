@@ -6,8 +6,8 @@ import zipfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-STORE_VERSION='1.0.0'
-APP_TAG='3.6.3-store.1'
+STORE_VERSION='1.0.1'
+APP_TAG='3.6.4-store.1'
 APP_ID='SBI-Pallet'
 
 def build(dockerhub_user, repo, ref, output):

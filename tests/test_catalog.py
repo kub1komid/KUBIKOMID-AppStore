@@ -3,7 +3,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
 from build_store import build
 with tempfile.TemporaryDirectory() as td:
-    zpath=build('testaccount','kub1komid/KUBIKOMID-AppStore','v1.0.0',pathlib.Path(td))
+    zpath=build('testaccount','kub1komid/KUBIKOMID-AppStore','v1.0.1',pathlib.Path(td))
     with zipfile.ZipFile(zpath) as z:
         assert z.testzip() is None
         files=z.namelist()
@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as td:
         assert '__' not in text
         cfg=yaml.safe_load(text)
         app=cfg['services']['app']
-        assert app['image']=='docker.io/testaccount/sbi-pallet-management:3.6.3-store.1'
+        assert app['image']=='docker.io/testaccount/sbi-pallet-management:3.6.4-store.1'
         assert app['container_name']=='kubikomid-sbi-pallet'
         assert app['ports'][0]['published']=='8182'
         assert app['ports'][0]['target']==8082

@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as td:
     p=launch(db,18261)
     try:
         c=Client('http://127.0.0.1:18261');c.login('admin','test-admin-123')
-        assert c.req('status')['version']=='3.6.3'
+        assert c.req('status')['version']=='3.6.4'
         assert c.req('transactions')[0]['returned']==4 and c.req('transactions')[0]['approved']
         assert c.req('advanced-settings')['overdueDays']==7 and not c.req('advanced-settings')['reminderEnabled']
         report=c.req('analytics');assert report['qty']==18 and report['buckets'][1]['qty']==18 and report['overdue'][0]['qty']==18

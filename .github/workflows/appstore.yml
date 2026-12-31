@@ -43,8 +43,8 @@ jobs:
       contents: write
     env:
       DOCKERHUB_USER: kubikomid
-      IMAGE_TAG: "3.6.3-store.1"
-      STORE_TAG: "v1.0.0"
+      IMAGE_TAG: "3.6.4-store.1"
+      STORE_TAG: "v1.0.1"
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -79,7 +79,7 @@ jobs:
           context: images/sbi-pallet
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: docker.io/${{ env.DOCKERHUB_USER }}/sbi-pallet-management:3.6.3-store.1
+          tags: docker.io/${{ env.DOCKERHUB_USER }}/sbi-pallet-management:3.6.4-store.1
           provenance: false
       - name: Verify published image is publicly readable
         run: |
@@ -97,6 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$STORE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "KUBIKOMID App Store V1.0" \
-            --notes "SBI Pallet Management 3.6.3 Store Edition. Isolated fresh data volume; secure one-time admin setup. Add KUBIKOMID-AppStore.zip in CasaOS." \
+            --title "KUBIKOMID App Store V1.0.1" \
+            --notes "SBI Pallet Management 3.6.4 Store Edition: admin backup upload and validated full restore, safety snapshot, login reset. Same persistent volume; old release remains available." \
             dist/KUBIKOMID-AppStore.zip dist/docker-compose.yml dist/sbi-pallet-icon.png
+

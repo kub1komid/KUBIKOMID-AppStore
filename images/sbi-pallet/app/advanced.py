@@ -192,17 +192,18 @@ def reminder_tick(ctx,when):
     with ctx.db() as c:
         c.execute('UPDATE reminder_logs SET status=?,message_id=?,at=? WHERE txid=? AND day=?',(status,mid,ctx.now(),r['id'],day));ctx.event(c,r['id'],'reminder',status,'system')
 def worker(ctx,stop):
-    with ctx.db() as c:c.execute("UPDATE reminder_logs SET status='uncertain' WHERE status='sending'")
+    with ctx.restore_gate.shared(),ctx.db() as c:c.execute("UPDATE reminder_logs SET status='uncertain' WHERE status='sending'")
     while not stop.is_set():
         try:
-            when=clock();day=when.date().isoformat()
-            with ctx.db() as c:s=settings(c);last=getstore(c,'v360_backup_status',{})
-            if s['backupEnabled'] and when.strftime('%H:%M')>=s['backupTime'] and last.get('day')!=day:
-                try:
-                    p=snapshot(ctx,'pallet-auto-'+day+'.db');result={'day':day,'status':'ok','name':p.name}
-                except Exception:result={'day':day,'status':'failed','name':''}
-                with ctx.db() as c:store(c,'v360_backup_status',result)
-            reminder_tick(ctx,when)
+            with ctx.restore_gate.shared():
+                when=clock();day=when.date().isoformat()
+                with ctx.db() as c:s=settings(c);last=getstore(c,'v360_backup_status',{})
+                if s['backupEnabled'] and when.strftime('%H:%M')>=s['backupTime'] and last.get('day')!=day:
+                    try:
+                        p=snapshot(ctx,'pallet-auto-'+day+'.db');result={'day':day,'status':'ok','name':p.name}
+                    except Exception:result={'day':day,'status':'failed','name':''}
+                    with ctx.db() as c:store(c,'v360_backup_status',result)
+                reminder_tick(ctx,when)
         except Exception as e:print('[V3.6 scheduler] '+type(e).__name__,flush=True)
         stop.wait(45)
 def route(h,op,get,user,role,ctx):

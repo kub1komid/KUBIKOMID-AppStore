@@ -3,7 +3,7 @@
 name: kubikomid-sbi-pallet
 services:
   app:
-    image: docker.io/__DOCKERHUB_USER__/sbi-pallet-management:3.6.3-store.1
+    image: docker.io/__DOCKERHUB_USER__/sbi-pallet-management:3.6.4-store.1
     container_name: kubikomid-sbi-pallet
     init: true
     restart: unless-stopped
@@ -29,7 +29,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD", "python", "-c", "import json,urllib.request; r=json.load(urllib.request.urlopen('http://127.0.0.1:8082/api/mobile/status',timeout=5)); assert r['version']=='3.6.3' and isinstance(r['needsSetup'],bool)"]
+      test: ["CMD", "python", "-c", "import json,urllib.request; r=json.load(urllib.request.urlopen('http://127.0.0.1:8082/api/mobile/status',timeout=5)); assert r['version']=='3.6.4' and isinstance(r['needsSetup'],bool)"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -58,15 +58,15 @@ x-casaos:
     en_US: Pallet loans, returns and warehouse monitoring
     id_ID: Peminjaman, pengembalian dan monitoring pallet
   description:
-    en_us: "Mobile-first pallet management with OCR, A5 receipts, approvals, Excel reports and outstanding tracking. New independent database. First admin requires a one-time setup code."
-    en_US: "Mobile-first pallet management with OCR, A5 receipts, approvals, Excel reports and outstanding tracking. New independent database. First admin requires a one-time setup code."
-    id_ID: "Manajemen pallet mobile-first: OCR bukti muat, PDF A5, approval, Excel dan tracking outstanding. Database baru terpisah. Setup admin dilindungi kode sekali pakai."
+    en_us: "Mobile-first pallet management with OCR, A5 receipts, approvals, Excel reports and outstanding tracking. Independent database with backup restore. First admin requires a one-time setup code."
+    en_US: "Mobile-first pallet management with OCR, A5 receipts, approvals, Excel reports and outstanding tracking. Independent database with backup restore. First admin requires a one-time setup code."
+    id_ID: "Manajemen pallet mobile-first: OCR bukti muat, PDF A5, approval, Excel dan tracking outstanding. Database terpisah dengan restore backup. Setup admin dilindungi kode sekali pakai."
   developer: KUBIKOMID
   author: KUBIKOMID
   category: Productivity
   architectures: [amd64, arm64]
   icon: __ICON_URL__
-  version: "3.6.3-store.1"
+  version: "3.6.4-store.1"
   index: /
   port_map: "8182"
   scheme: http

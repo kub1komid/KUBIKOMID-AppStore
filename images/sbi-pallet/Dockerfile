@@ -1,5 +1,5 @@
 FROM python:3.12-slim-trixie
-LABEL org.opencontainers.image.title="SBI Pallet Management Store Edition" org.opencontainers.image.version="3.6.3-store.1"
+LABEL org.opencontainers.image.title="SBI Pallet Management Store Edition" org.opencontainers.image.version="3.6.4-store.1"
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 SBI_DOCKER=1 SBI_STORE=1 SBI_TESSERACT_PATH=/usr/bin/tesseract
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

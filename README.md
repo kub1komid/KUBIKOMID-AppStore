@@ -1,10 +1,9 @@
-# KUBIKOMID App Store V1.0
+# KUBIKOMID App Store V1.0.1
 
 Private-maintained, publicly distributed CasaOS **legacy ZIP app catalogue**.
-Rilis pertama menyediakan SBI Pallet Management V3.6.3 Store Edition
-(image version 3.6.3-store.1), berdasarkan aplikasi V3.6.3 Clean sebelumnya.
-App Store ini bukan katalog resmi CasaOS, dan belum dibangun atau diterbitkan
-ke GitHub/Docker Hub sampai maintainer menjalankan prosedur publikasi.
+Rilis V1.0.1 menyediakan SBI Pallet Management V3.6.4 Store Edition
+(image version 3.6.4-store.1), dengan upload backup dan restore melalui Web Admin. Rilis V1.0.0 tetap tersedia.
+App Store ini bukan katalog resmi CasaOS. Katalog ZIP diterbitkan melalui GitHub Actions setelah verifikasi image Docker Hub.
 
 ## Isi
 - Apps/SBI-Pallet — template Compose CasaOS dan ikon.
@@ -44,14 +43,14 @@ Jangan upload file .env atau backup; cek isi commit sebelum push.
    Login ke GitHub pada prompt resmi. Jika repo sudah berisi commit, jangan force push;
    gunakan clone repo lalu salin folder sumber dengan hati-hati.
 5. Buka repo GitHub > Settings > Secrets and variables > Actions.
-   - Tab Variables > New repository variable: **DOCKERHUB_USERNAME** = username Docker Hub.
-   - Tab Secrets > New repository secret: **DOCKERHUB_TOKEN** = Personal Access Token.
+   - Settings > Environments > **DOCKERHUB_USERNAME**: Environment secret **DOCKERHUB_TOKEN** = Personal Access Token (Read & Write).
+   - Workflow menggunakan username publik **kubikomid** dan environment ini. Repository Docker Hub harus Public; nilai token tidak pernah dimasukkan ke kode.
 6. Menu Actions > **KUBIKOMID App Store**. Push pertama hanya melakukan validasi.
    Setelah sukses, pilih Run workflow pada branch main.
    Workflow memvalidasi lagi, melakukan smoke test Docker nyata, build dua arsitektur,
-   push image, logout, periksa manifest image publik, lalu publish GitHub Release v1.0.0.
+   push image, logout, periksa manifest image publik, lalu publish GitHub Release v1.0.1.
    Jika build atau verifikasi gagal, file katalog tidak dipublikasikan oleh workflow.
-7. Setelah workflow hijau, cek GitHub Releases v1.0.0 dan image Docker Hub tersedia.
+7. Setelah workflow hijau, cek GitHub Releases v1.0.1 dan image Docker Hub tersedia.
    URL berikut baru valid sesudah rilis:
 
    **https://github.com/kub1komid/KUBIKOMID-AppStore/releases/latest/download/KUBIKOMID-AppStore.zip**
@@ -100,10 +99,9 @@ publik ≠ database atau server Anda harus dapat diakses publik.
 | Volume | sbi_pallet_casaos_data | kubikomid_sbi_pallet_store_data |
 
 Edisi Store adalah **instalasi baru dengan database kosong**. Data V3.6.3 lama tidak
-diimpor otomatis, tidak diubah dan tidak dihapus. Jika port 8182 sudah dipakai,
+diimpor otomatis, tidak diubah dan tidak dihapus. Mulai V3.6.4, Admin dapat memulihkan backup SQLite yang kompatibel melalui web. Jika port 8182 sudah dipakai,
 ubah port host sebelum install jika UI CasaOS memungkinkan. Jangan memetakan
-kedua server ke volume lama yang sama. Untuk migrasi, siapkan backup SQLite yang
-diverifikasi dan buat prosedur import terpisah. Jangan gunakan down -v, docker
+kedua server ke volume lama yang sama. Untuk migrasi, unduh backup SQLite dari aplikasi lama lalu ikuti bagian F. Jangan gunakan down -v, docker
 volume rm, atau prune untuk memperbaiki masalah.
 
 Data aplikasi tersimpan pada volume bernama `kubikomid_sbi_pallet_store_data`.
@@ -122,8 +120,17 @@ python scripts/test_all.py
 ```
 Tesseract perlu terpasang pada host untuk beberapa tes. Paket catalog lokal uji:
 ```bash
-python scripts/build_store.py --dockerhub-user NAMA_USER_DOCKER_HUB --repo kub1komid/KUBIKOMID-AppStore --ref v1.0.0
+python scripts/build_store.py --dockerhub-user NAMA_USER_DOCKER_HUB --repo kub1komid/KUBIKOMID-AppStore --ref v1.0.1
 ```
 Ganti placeholder dengan username huruf kecil yang valid. File dist hasil lokal
 belum berfungsi melalui CasaOS sampai image dan aset publik tersedia. Test Docker
 nyata di GitHub Actions (bukan pada volume produksi).
+
+## F. Upload & Restore database (V3.6.4)
+1. Login sebagai Admin di Store Edition, buka Laporan > Backup & restore database > Upload backup / Restore.
+2. Pilih snapshot SQLite (.db, maksimal 256 MB) dari menu backup SBI Pallet, bukan file aktif yang masih bergantung pada WAL. Pratinjau memeriksa integritas dan skema, lalu membandingkan jumlah akun, pinjaman, bukti pengembalian, outstanding, arsip dengan database aktif.
+3. Pastikan file benar; ketik PULIHKAN, masukkan password Admin saat ini dan username/password Admin dalam backup. Restore mengganti seluruh database, tidak menggabungkan data.
+4. Sistem menunggu transaksi aktif selesai, menolak permintaan baru sementara, menyimpan snapshot database aktif dalam folder /data/backups, lalu memulihkan ke database yang sama dengan API SQLite. Pengguna wajib login ulang. Reminder dan auto approval WhatsApp dinonaktifkan; review sebelum mengaktifkannya kembali.
+5. Backup pengaman dapat diunduh dari Laporan > Backup terjadwal; file bernama pallet-manual-*.db. Backup sumber tetap utuh. Gunakan hanya jaringan internal yang tepercaya; database berisi data personal dan hash password.
+
+Update dari 3.6.3-store.1: jalankan update aplikasi dari CasaOS jika tersedia. Pastikan volume tetap kubikomid_sbi_pallet_store_data dan port tetap 8182. Jangan uninstall dengan penghapusan data. Jika menggunakan Compose, ubah hanya tag image menjadi 3.6.4-store.1 dan gunakan `docker compose pull` serta `docker compose up -d` pada proyek yang sama; backup dahulu. Environment WhatsApp yang lama harus dipertahankan.

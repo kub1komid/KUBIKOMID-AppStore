@@ -12,6 +12,8 @@ import return_receipt as rr
 import advanced as adv
 import admin_tx as atx
 import store_setup
+import db_restore
+restore_gate=db_restore.Gate()
 from urllib.parse import urlencode
 
 ROOT=Path(__file__).resolve().parent
@@ -143,7 +145,9 @@ def approval_once():
 def approval_worker(stop):
     while not stop.is_set():
         try:
-            if approval_once():continue
+            with restore_gate.shared():
+                if approval_once():continue
+        except db_restore.Busy:pass
         except Exception as e:print('[Approval WA] '+type(e).__name__,flush=True)
         stop.wait(2)
 
@@ -241,7 +245,7 @@ def xlsx_outstanding(rows):
     return b.getvalue()
 
 class Handler(BaseHTTPRequestHandler):
-    server_version='SBI-Pallet/3.6.3'
+    server_version='SBI-Pallet/3.6.4'
     sys_version=''
     def setup(self):
         super().setup();self.connection.settimeout(100)
@@ -287,7 +291,18 @@ class Handler(BaseHTTPRequestHandler):
     def handle_request(self):
         path=urlsplit(self.path).path
         try:
-            self.route(path)
+            op=path.removeprefix('/api/').removeprefix('mobile/') if path.startswith('/api/') else ''
+            if self.command=='POST' and op=='restore-apply':
+                # Reject unauthorized requests before acquiring the exclusive gate.
+                s=self.session()
+                require(s['role']=='admin','Hanya administrator.',403)
+                require(hmac.compare_digest(self.headers.get('X-CSRF',''),s['csrf']),'Sesi tidak valid. Login kembali.',403)
+                origin=self.headers.get('Origin');host=self.headers.get('Host')
+                require(not origin or origin=='http://'+str(host),'Permintaan lintas alamat ditolak.',403)
+                with restore_gate.exclusive():self.route(path)
+            else:
+                with restore_gate.shared():self.route(path)
+        except db_restore.Busy as e:self.send(409,{'error':str(e)})
         except APIError as e:self.send(e.status,{'error':e.message})
         except (BrokenPipeError,ConnectionResetError):pass
         except (sqlite3.Error,ValueError,TypeError,KeyError,OverflowError) as e:
@@ -344,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
             if origin and origin!='http://'+str(host):raise APIError('Permintaan lintas alamat ditolak.',403)
         if get and op=='status':
             with db() as c:need=not c.execute('SELECT 1 FROM users LIMIT 1').fetchone()
-            return self.send(200,{'needsSetup':need,'local':os.getenv('SBI_DOCKER')!='1' and self.client_address[0] in ('127.0.0.1','::1'),'setupCodeRequired':need and store_setup.enabled(),'version':'3.6.3'})
+            return self.send(200,{'needsSetup':need,'local':os.getenv('SBI_DOCKER')!='1' and self.client_address[0] in ('127.0.0.1','::1'),'setupCodeRequired':need and store_setup.enabled(),'version':'3.6.4'})
         if not get and op=='setup':
             store=store_setup.enabled()
             require(store or (os.getenv('SBI_DOCKER')!='1' and self.client_address[0] in ('127.0.0.1','::1')),'Buat administrator pertama dari localhost pada komputer server.',403)
@@ -392,6 +407,7 @@ class Handler(BaseHTTPRequestHandler):
         if not get and op=='logout':
             with lock:sessions.pop(self.token(),None)
             return self.send(200,{'ok':True},extra={'Set-Cookie':'sbi_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'})
+        if db_restore.route(self,op,get,user,role,sys.modules[__name__]) is not False:return
         if atx.route(self,op,get,user,role,sys.modules[__name__]) is not False:return
         if adv.route(self,op,get,user,role,sys.modules[__name__]) is not False:return
         if get and op=='ocr/status':
@@ -718,13 +734,13 @@ def main():
             os.environ['SBI_WA_APPROVAL_LANGUAGE']=input('Kode bahasa template (Enter = id): ').strip() or 'id'
             if not wa.approval_template():print('Nama/kode template tidak valid; WA approval otomatis nonaktif.')
         print('Konfigurasi tersedia. WA approval otomatis hanya untuk kontak yang diaktifkan dan menyetujui.')
-    init();server=None
+    init();db_restore.cleanup_start(sys.modules[__name__]);server=None
     for port in range(args.port,args.port+(1 if args.strict_port else 10)):
         try:server=ThreadingHTTPServer(('0.0.0.0',port),Handler);break
         except OSError as e:print(f'Port {port} tidak dapat digunakan, mencoba berikutnya...',flush=True)
     if server is None:print('Tidak ada port tersedia. Tutup server lain lalu coba lagi.');return 1
     local=f'http://localhost:{port}'
-    print('\n'+'='*60+'\nSBI PALLET MANAGEMENT V3.6.3 - SERVER AKTIF\n'+ '='*60,flush=True)
+    print('\n'+'='*60+'\nSBI PALLET MANAGEMENT V3.6.4 - SERVER AKTIF\n'+ '='*60,flush=True)
     print('Komputer: '+local,flush=True)
     for addr in lan_addresses():print(f'HP (jaringan lokal): http://{addr}:{port}',flush=True)
     print(f'Database: {DB}\nJangan tutup CMD selama digunakan. Ctrl+C untuk berhenti.\nGunakan jaringan internal tepercaya; jangan buka port ke internet.',flush=True)
