@@ -4,8 +4,18 @@
 <body class="login-page">
 <main class="login-shell"><section class="login-card">
 <div class="login-brand"><img src="/assets/icon.svg" alt=""><div><strong>CCTV MONITORING</strong><small>PROFESSIONAL / CASAOS</small></div></div>
-<h1>Sign in</h1><p class="muted">Masukkan akun Anda untuk mengakses monitoring.</p>
-<form id="login-form"><label>Username<input name="username" autocomplete="username" required maxlength="64" autofocus placeholder="Username"></label><label>Password<input name="password" type="password" required maxlength="1024" autocomplete="current-password" placeholder="Password"></label><label class="check"><input id="login-show" type="checkbox"> Tampilkan password</label><p id="login-message" role="status" aria-live="polite"></p><button id="login-submit" class="primary" type="submit">Sign in</button></form>
+<h1 id="login-title">Sign in</h1><p id="login-description" class="muted">Masukkan akun Anda untuk mengakses monitoring.</p>
+<form id="login-form"><label>Username<input name="username" autocomplete="username" required maxlength="64" autofocus placeholder="Username"></label><label>Password<input name="password" type="password" required maxlength="1024" autocomplete="current-password" placeholder="Password"></label><label class="check"><input id="login-show" type="checkbox"> Tampilkan password</label><button id="login-submit" class="primary" type="submit">Sign in</button></form>
+<form id="setup-form" hidden>
+<p class="muted">Ambil kode sekali pakai melalui terminal CasaOS:</p>
+<code class="setup-command">sudo docker exec kubikomid-cctv-monitor cat /data/.setup-code</code>
+<p class="muted">Username Anda adalah <strong>admin</strong>. Kode tidak ditampilkan di web.</p>
+<label>Kode setup<input name="code" type="password" autocomplete="off" required maxlength="43" placeholder="Kode dari terminal"></label>
+<label>Password baru<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+<label>Konfirmasi password<input name="confirm_password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+<button id="setup-submit" class="primary" type="submit">Buat password Administrator</button>
+</form>
+<p id="login-message" role="status" aria-live="polite"></p>
 <div class="login-footer"><span>CasaOS Docker Edition</span><span>V2.3.5</span></div>
 </section></main><script src="/assets/login.js"></script>
 </body></html>

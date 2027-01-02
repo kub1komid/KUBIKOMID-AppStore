@@ -61,3 +61,16 @@ with tempfile.TemporaryDirectory() as tmp:
     with core.HEALTH_LOCK:core.HEALTH["stamp"]=time.monotonic()-60
     snap=core.health_snapshot();assert snap["probe_stale"] and not snap["ready"] and snap["total"]==0
 print("PASS: watchdog debounce, cooldown, restart limit, UUID failure, stopped container, persistent intent, manual Stop, error 107 and stale probe")
+
+# Store enrollment targets a distinct container, state directory and config.
+from contextlib import redirect_stdout
+import io, json
+with patch.object(sys,"argv",["storage_watchdog.py","--enroll","/mnt/test-store","--store"]), \
+     patch.object(wd,"host_probe",return_value={"uuid":"uuid-store"}), \
+     patch.object(wd,"container_info",return_value=("store-id",True)), redirect_stdout(io.StringIO()) as output:
+    wd.main()
+    assert wd.CONTAINER=="kubikomid-cctv-monitor"
+    assert wd.CONFIG.name=="cctv-store-storage-watchdog.json"
+    assert wd.STATE.parent.name=="cctv-store-storage-watchdog"
+    assert json.loads(output.getvalue())["uuid"]=="uuid-store"
+print("PASS: isolated App Store watchdog enrollment.")

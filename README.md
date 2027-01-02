@@ -1,13 +1,12 @@
-# KUBIKOMID App Store V1.0.1
+# KUBIKOMID App Store V1.0.2
 
 Private-maintained, publicly distributed CasaOS **legacy ZIP app catalogue**.
-Rilis V1.0.1 menyediakan SBI Pallet Management V3.6.4 Store Edition
-(image version 3.6.4-store.1), dengan upload backup dan restore melalui Web Admin. Rilis V1.0.0 tetap tersedia.
+V1.0.2 memuat SBI Pallet Management V3.6.4 Store Edition (image 3.6.4-store.1, tidak diubah) dan CCTV Monitoring Professional (image 2.3.5-store.1). Rilis lama tetap tersedia.
 App Store ini bukan katalog resmi CasaOS. Katalog ZIP diterbitkan melalui GitHub Actions setelah verifikasi image Docker Hub.
 
 ## Isi
-- Apps/SBI-Pallet — template Compose CasaOS dan ikon.
-- images/sbi-pallet — seluruh kode produk, Dockerfile, dependensi OCR.
+- Apps/SBI-Pallet dan Apps/CCTV-Monitor — template Compose CasaOS dan ikon.
+- images/sbi-pallet dan images/cctv-monitor — kode produk dan Dockerfile terpisah.
 - scripts — generator katalog, uji regresi, pengujian container di runner CI.
 - tests — pengujian native dan katalog.
 - .github/workflows/appstore.yml — validasi, build amd64/arm64, publish Docker Hub, release ZIP.
@@ -48,9 +47,9 @@ Jangan upload file .env atau backup; cek isi commit sebelum push.
 6. Menu Actions > **KUBIKOMID App Store**. Push pertama hanya melakukan validasi.
    Setelah sukses, pilih Run workflow pada branch main.
    Workflow memvalidasi lagi, melakukan smoke test Docker nyata, build dua arsitektur,
-   push image, logout, periksa manifest image publik, lalu publish GitHub Release v1.0.1.
+   push image, logout, periksa manifest image publik, lalu publish GitHub Release v1.0.2. Workflow baru hanya membangun/mempush image CCTV Store; tag SBI yang ada tidak ditimpa.
    Jika build atau verifikasi gagal, file katalog tidak dipublikasikan oleh workflow.
-7. Setelah workflow hijau, cek GitHub Releases v1.0.1 dan image Docker Hub tersedia.
+7. Setelah workflow hijau, cek GitHub Releases v1.0.2 dan image Docker Hub tersedia.
    URL berikut baru valid sesudah rilis:
 
    **https://github.com/kub1komid/KUBIKOMID-AppStore/releases/latest/download/KUBIKOMID-AppStore.zip**
@@ -64,7 +63,7 @@ Jangan upload file .env atau backup; cek isi commit sebelum push.
 1. Buka dashboard CasaOS > App Store.
 2. Pilih More Apps / Add Source / tambah sumber (label tergantung versi CasaOS).
 3. Tempel URL **KUBIKOMID-AppStore.zip** di atas, bukan URL ZIP kode sumber.
-4. Pilih SBI Pallet Management > Install. Pastikan port 8182 tidak sedang dipakai.
+4. Pilih SBI Pallet Management (8182) atau CCTV Monitoring Professional (8093) > Install. Baca instruksi setup masing-masing, pastikan port tersedia.
    Alternatif CLI untuk versi CasaOS yang mendukungnya:
 
    ```bash
@@ -74,9 +73,9 @@ Jangan upload file .env atau backup; cek isi commit sebelum push.
    Jika penambahan sumber tidak berhasil, gunakan file docker-compose.yml dari
    halaman Release pada Custom Install > Import; jangan gunakan template yang
    belum dirender dari folder Apps.
-5. Buka aplikasi dari dashboard, atau http://IP-CASAOS:8182.
+5. Buka aplikasi dari dashboard, atau http://IP-CASAOS:8182 (SBI) / http://IP-CASAOS:8093 (CCTV).
 
-## C. Setup Admin pertama (aman)
+## C. Setup Admin pertama SBI Pallet (aman)
 Tidak ada password bawaan dan tidak boleh ada akun admin yang bisa dibuat tanpa kode.
 Ambil kode sekali pakai di terminal server CasaOS (hanya pemilik/admin server):
 
@@ -120,7 +119,7 @@ python scripts/test_all.py
 ```
 Tesseract perlu terpasang pada host untuk beberapa tes. Paket catalog lokal uji:
 ```bash
-python scripts/build_store.py --dockerhub-user NAMA_USER_DOCKER_HUB --repo kub1komid/KUBIKOMID-AppStore --ref v1.0.1
+python scripts/build_store.py --dockerhub-user NAMA_USER_DOCKER_HUB --repo kub1komid/KUBIKOMID-AppStore --ref v1.0.2
 ```
 Ganti placeholder dengan username huruf kecil yang valid. File dist hasil lokal
 belum berfungsi melalui CasaOS sampai image dan aset publik tersedia. Test Docker
@@ -136,8 +135,31 @@ nyata di GitHub Actions (bukan pada volume produksi).
 Update dari 3.6.3-store.1: jalankan update aplikasi dari CasaOS jika tersedia. Pastikan volume tetap kubikomid_sbi_pallet_store_data dan port tetap 8182. Jangan uninstall dengan penghapusan data. Jika menggunakan Compose, ubah hanya tag image menjadi 3.6.4-store.1 dan gunakan `docker compose pull` serta `docker compose up -d` pada proyek yang sama; backup dahulu. Environment WhatsApp yang lama harus dipertahankan.
 
 
-## CCTV Monitoring Professional V2.3.5 — CasaOS
+## G. CCTV Monitoring Professional — Store Edition
 
 - [`images/cctv-monitor`](images/cctv-monitor/README.md): source Linux, panduan installer/upgrade, watchdog storage, Dockerfile dan tes.
-- [`Apps/CCTV-Monitor`](Apps/CCTV-Monitor/README.md): template registry untuk volume dan password yang sudah disiapkan.
-- Workflow **CCTV Monitor - CI and Docker Hub**: uji regresi dan container terlebih dahulu, lalu (Run workflow di main dengan secret yang sama) rilis `docker.io/kubikomid/cctv-monitor:2.3.5` amd64/arm64 dan ZIP source `cctv-v2.3.5`. Buat repository Docker Hub `cctv-monitor` Public sebelum publish. Rilis terpisah tidak mengubah latest katalog SBI; instalasi CCTV menggunakan installer terminal dan bukan katalog satu klik. Jangan sertakan data atau password produksi.
+- [`Apps/CCTV-Monitor`](Apps/CCTV-Monitor/README.md): template katalog Store dan template manual lama.
+- Workflow **CCTV Monitor - CI and Docker Hub**: uji regresi dan container terlebih dahulu, lalu (Run workflow di main dengan secret yang sama) rilis `docker.io/kubikomid/cctv-monitor:2.3.5` amd64/arm64 dan ZIP source `cctv-v2.3.5`. Buat repository Docker Hub `cctv-monitor` Public sebelum publish. Rilis manual 2.3.5 tetap tersedia dan tidak ditimpa. Untuk katalog, jalankan workflow KUBIKOMID App Store (2.3.5-store.1). Jangan sertakan data atau password produksi.
+
+
+
+### Instalasi langsung CCTV dari App Store
+
+Setelah rilis V1.0.2 hijau, gunakan URL terbaru katalog ZIP dari bagian B. Jika sumber lama masih tampil, refresh sumber atau hapus **hanya sumber App Store** lalu tambahkan lagi; jangan uninstall aplikasi yang aktif.
+
+| | CCTV 2.3.5 manual lama | CCTV Store 2.3.5-store.1 |
+|---|---|---|
+| Container | cctv-monitor | kubikomid-cctv-monitor |
+| Port | 8092 | 8093 |
+| Database | bind /data lama | kubikomid_cctv_monitor_store_data |
+| Recording | bind /recordings lama | /DATA/Media/CCTV-Store awal (belum terverifikasi) |
+
+**Store adalah instalasi baru dengan database kosong terpisah**, bukan upgrade otomatis CCTV lama. Jangan pindahkan atau hapus volume lama. Pilih CCTV Monitoring Professional lalu Install. Buka Web UI di 8093; halaman setup meminta kode sekali pakai. Ambil dari terminal host CasaOS:
+
+```bash
+sudo docker exec kubikomid-cctv-monitor cat /data/.setup-code
+```
+
+Masukkan kode, buat password sendiri min 12 karakter, login dengan username **admin**. Kode unik tidak ditulis ke log, hanya file 0600 di volume, tidak dapat dipakai untuk login biasa atau digunakan kembali setelah setup. Jika code hilang, gunakan recovery console `sudo docker exec -it kubikomid-cctv-monitor python /app/recover_admin.py` lalu isi username admin dan password baru pada prompt; jangan hapus volume.
+
+Storage default tidak membuat marker atau mengaktifkan rekaman. Di CasaOS Settings container, ubah host mapping /recordings ke HDD/NAS terverifikasi, terpisah dari folder yang sedang dipakai CCTV lama. Pastikan UID/GID 1000 memiliki hak tulis yang tepat. Untuk subfolder HDD yang sudah diverifikasi gunakan panduan `prepare_storage.sh` di source. Cek menu Storage, status Ready dan Test storage sebelum memulai recording. Jangan format HDD atau hapus data. Host watchdog opsional terpisah dapat dipasang lewat `install_storage_watchdog.sh /path/HDD --store` (mount lokal penuh terverifikasi), tidak dipasang otomatis dari container. Lihat panduan source. Jangan ekspos HTTP ke internet.

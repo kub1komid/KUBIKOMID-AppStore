@@ -93,6 +93,16 @@ def assets(name:str):
     if name not in ("app.js","style.css","icon.svg","login.js","menu-layout.js","mobile-layout.js"):raise HTTPException(404)
     return FileResponse(STATIC/name)
 
+@app.get("/api/setup/status")
+def setup_status():
+    return {"required": accounts.setup_required()}
+
+@app.post("/api/setup",dependencies=[Depends(csrf)])
+def setup(request:Request,body:dict):
+    ip=request.client.host if request.client else "unknown"
+    accounts.complete_setup(body,ip)
+    return {"ok":True,"detail":"Administrator siap. Silakan login."}
+
 @app.post("/api/login",dependencies=[Depends(csrf)])
 def login(request:Request,body:dict):
     ip=request.client.host if request.client else "unknown"
