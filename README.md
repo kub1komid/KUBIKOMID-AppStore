@@ -134,3 +134,10 @@ nyata di GitHub Actions (bukan pada volume produksi).
 5. Backup pengaman dapat diunduh dari Laporan > Backup terjadwal; file bernama pallet-manual-*.db. Backup sumber tetap utuh. Gunakan hanya jaringan internal yang tepercaya; database berisi data personal dan hash password.
 
 Update dari 3.6.3-store.1: jalankan update aplikasi dari CasaOS jika tersedia. Pastikan volume tetap kubikomid_sbi_pallet_store_data dan port tetap 8182. Jangan uninstall dengan penghapusan data. Jika menggunakan Compose, ubah hanya tag image menjadi 3.6.4-store.1 dan gunakan `docker compose pull` serta `docker compose up -d` pada proyek yang sama; backup dahulu. Environment WhatsApp yang lama harus dipertahankan.
+
+
+## CCTV Monitoring Professional V2.3.5 — CasaOS
+
+- [`images/cctv-monitor`](images/cctv-monitor/README.md): source Linux, panduan installer/upgrade, watchdog storage, Dockerfile dan tes.
+- [`Apps/CCTV-Monitor`](Apps/CCTV-Monitor/README.md): template registry untuk volume dan password yang sudah disiapkan.
+- Workflow **CCTV Monitor - CI and Docker Hub**: uji regresi dan container terlebih dahulu, lalu (Run workflow di main dengan secret yang sama) rilis `docker.io/kubikomid/cctv-monitor:2.3.5` amd64/arm64 dan ZIP source `cctv-v2.3.5`. Buat repository Docker Hub `cctv-monitor` Public sebelum publish. Rilis terpisah tidak mengubah latest katalog SBI; instalasi CCTV menggunakan installer terminal dan bukan katalog satu klik. Jangan sertakan data atau password produksi.

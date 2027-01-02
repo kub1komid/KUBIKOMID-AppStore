@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!requirements-docker.txt
+!server/
+!server/**
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/*.sqlite*
+**/*.db*
+**/*.mp4
+**/*.mkv
+**/*.log

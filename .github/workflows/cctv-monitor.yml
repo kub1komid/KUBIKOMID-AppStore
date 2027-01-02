@@ -1,0 +1,118 @@
+name: CCTV Monitor - CI and Docker Hub
+on:
+  pull_request:
+    paths:
+      - 'images/cctv-monitor/**'
+      - 'Apps/CCTV-Monitor/**'
+      - '.github/workflows/cctv-monitor.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'images/cctv-monitor/**'
+      - 'Apps/CCTV-Monitor/**'
+      - '.github/workflows/cctv-monitor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cctv-monitor-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Native regression
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install -r images/cctv-monitor/requirements-docker.txt httpx==0.28.1
+          bash images/cctv-monitor/tests/run_native.sh
+      - name: Validate Compose and version consistency
+        run: |
+          cd images/cctv-monitor
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.local.yaml config -q
+          cmp compose.yaml ../../Apps/CCTV-Monitor/docker-compose.yml
+          grep -qx '2.3.5' VERSION
+          grep -q 'image: docker.io/kubikomid/cctv-monitor:2.3.5' compose.yaml
+      - name: Build and test real Docker image
+        run: |
+          docker build -t cctv-monitor-ci:local images/cctv-monitor
+          bash images/cctv-monitor/tests/smoke_docker.sh cctv-monitor-ci:local
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: DOCKERHUB_USERNAME
+    permissions:
+      contents: write
+    env:
+      IMAGE: docker.io/kubikomid/cctv-monitor:2.3.5
+      RELEASE_TAG: cctv-v2.3.5
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check release configuration
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DOCKERHUB_TOKEN" ]]; then
+            echo 'Missing DOCKERHUB_TOKEN in environment DOCKERHUB_USERNAME'
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release exists. Use a new version rather than replacing it.'
+            exit 1
+          fi
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: kubikomid
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Prevent overwriting a published tag
+        run: |
+          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo 'Image tag already exists; verify existing image and release manually or bump version.'
+            exit 1
+          fi
+      - uses: docker/build-push-action@v6
+        with:
+          context: images/cctv-monitor
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}
+          provenance: false
+      - name: Verify public multi-architecture image
+        run: |
+          set -euo pipefail
+          docker logout
+          docker manifest inspect "$IMAGE" > /tmp/cctv-manifest.json
+          python - <<'PY'
+          import json
+          m=json.load(open('/tmp/cctv-manifest.json'))
+          arches={x.get('platform',{}).get('architecture') for x in m.get('manifests',[]) if x.get('platform',{}).get('os')=='linux'}
+          assert {'amd64','arm64'}.issubset(arches), arches
+          print('Public amd64 and arm64 manifest verified.')
+          PY
+      - name: Test pulled image and publish release bundle
+        run: |
+          set -euo pipefail
+          docker pull "$IMAGE"
+          bash images/cctv-monitor/tests/smoke_docker.sh "$IMAGE"
+          mkdir -p dist
+          git archive --format=zip --prefix=CCTV_Monitor_CasaOS/ "$GITHUB_SHA:images/cctv-monitor" > dist/CCTV_Monitor_V2.3.5_CasaOS_Source.zip
+          cp Apps/CCTV-Monitor/docker-compose.yml dist/CCTV-Monitor-Compose.yaml
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --latest=false --title "CCTV Monitoring Professional V2.3.5" \
+            --notes "CasaOS Storage Recovery. Registry image $IMAGE. No user data included. Follow the source README for first install and preserving existing volumes." \
+            dist/CCTV_Monitor_V2.3.5_CasaOS_Source.zip dist/CCTV-Monitor-Compose.yaml
