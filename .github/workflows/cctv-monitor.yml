@@ -38,7 +38,7 @@ jobs:
           cd images/cctv-monitor
           docker compose -f compose.yaml config -q
           docker compose -f compose.local.yaml config -q
-          cmp compose.yaml ../../Apps/CCTV-Monitor/docker-compose.yml
+          cmp compose.yaml ../../Apps/CCTV-Monitor/compose.manual.yaml
           grep -qx '2.3.5' VERSION
           grep -q 'image: docker.io/kubikomid/cctv-monitor:2.3.5' compose.yaml
       - name: Build and test real Docker image
@@ -111,8 +111,9 @@ jobs:
           bash images/cctv-monitor/tests/smoke_docker.sh "$IMAGE"
           mkdir -p dist
           git archive --format=zip --prefix=CCTV_Monitor_CasaOS/ "$GITHUB_SHA:images/cctv-monitor" > dist/CCTV_Monitor_V2.3.5_CasaOS_Source.zip
-          cp Apps/CCTV-Monitor/docker-compose.yml dist/CCTV-Monitor-Compose.yaml
+          cp Apps/CCTV-Monitor/compose.manual.yaml dist/CCTV-Monitor-Compose.yaml
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --latest=false --title "CCTV Monitoring Professional V2.3.5" \
             --notes "CasaOS Storage Recovery. Registry image $IMAGE. No user data included. Follow the source README for first install and preserving existing volumes." \
             dist/CCTV_Monitor_V2.3.5_CasaOS_Source.zip dist/CCTV-Monitor-Compose.yaml
+

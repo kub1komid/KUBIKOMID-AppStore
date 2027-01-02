@@ -118,10 +118,16 @@ def tick(cfg):
     save(state)
 
 def main():
+    global CONFIG, STATE, CONTAINER
     p=argparse.ArgumentParser()
     p.add_argument("--enroll",metavar="MOUNT")
     p.add_argument("--auto-restart",action="store_true")
+    p.add_argument("--store",action="store_true",help="use separate App Store container, config and state")
     a=p.parse_args()
+    if a.store:
+        CONFIG=Path("/etc/cctv-store-storage-watchdog.json")
+        STATE=Path("/var/lib/cctv-store-storage-watchdog/state.json")
+        CONTAINER="kubikomid-cctv-monitor"
     if a.enroll:
         path=os.path.abspath(a.enroll)
         host=host_probe(path)

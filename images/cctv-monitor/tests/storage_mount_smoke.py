@@ -54,7 +54,11 @@ with tempfile.TemporaryDirectory() as tmp:
     with sqlite3.connect(core.INDEX) as c:
         c.execute("INSERT INTO segments VALUES (?,?,?,?,?)",("legacy",str(record/"missing.mp4"),1,2,"manual"))
     core.REQUIRE_MOUNT=True
-    with TestClient(app) as client:
+    # This fixture controls probe results explicitly; disable the periodic health
+    # worker for this synthetic-mount test so its temporary write check cannot
+    # race the assertion about cleanup of the API write-probe file.
+    # Real background health remains covered by recovery and container tests.
+    with patch.object(core,"health_monitor",side_effect=lambda:core.SHUTDOWN.wait()), TestClient(app) as client:
         h={"X-CCTV-Request":"1"}
         def probe_api():
             # Deterministically refresh the cache with the injected mount metadata.
@@ -66,9 +70,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert s["ready"] and s["mounted"] and s["mode"]=="auto-mounted" and s["total"]>0 and s["segments"]==1,s
             assert client.post("/api/storage/test",headers=h,json={"folder":str(record)}).status_code==200
             assert not (record/".cctv-volume").exists()
-            deadline=time.monotonic()+2
-            while list(record.glob(".cctv-test-*")) and time.monotonic()<deadline:time.sleep(.05)
-            assert not list(record.glob(".cctv-test-*"))
+            assert not list(record.glob(".cctv-test-*")), "Write probe left a temporary file"
             assert core.require_volume(expected=info["token"])["mode"]=="auto-mounted"
             assert client.post("/api/storage/test",headers=h,json={"folder":str(root)}).status_code==400
             with patch.object(core.tempfile,"NamedTemporaryFile",side_effect=PermissionError("denied")):

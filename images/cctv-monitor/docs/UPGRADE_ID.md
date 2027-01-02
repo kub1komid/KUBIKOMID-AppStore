@@ -63,3 +63,13 @@ sudo systemctl stop cctv-storage-watchdog.service
 - Gunakan UPS dan shutdown yang normal. Jangan cabut HDD saat recording. Gap video selama gangguan tidak dapat dikembalikan oleh aplikasi.
 - Penghapusan otomatis 80% tetap mengikuti pengaturan lama dan hanya file terindeks; backup video penting terpisah.
 - UAT: uji mount benar, Storage Ready, recording/playback, Stop, dan simulasi outage dengan container dihentikan terlebih dulu. Jangan cabut disk yang sedang menulis. Tidak perlu menghapus data.
+
+
+### Watchdog Edisi App Store (opsional)
+
+Untuk container `kubikomid-cctv-monitor` dari katalog V1.0.2, mapping /recordings harus menunjuk ke mount lokal penuh yang sesuai UUID dan tidak digunakan oleh instance recording lain. Jalankan installer dari source ini pada host, bukan di dalam container:
+```bash
+sudo bash install_storage_watchdog.sh /mnt/cctv-store --store
+# Tambahkan --auto-restart hanya jika menghendaki restart otomatis saat stale terkonfirmasi.
+```
+Mode ini memakai service/timer `cctv-store-storage-watchdog`, file konfigurasi dan state terpisah. Tidak mengganti watchdog lama atau memerlukan Docker socket di container. Sama seperti baseline, hanya HDD lokal mount penuh (bukan SMB/subfolder). Gunakan log `journalctl -u cctv-store-storage-watchdog.service -n 30 --no-pager`.

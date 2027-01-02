@@ -1,54 +1,80 @@
-name: cctv-monitor
+# SOURCE TEMPLATE: built by scripts/build_store.py before publishing catalogue.
+# Do not add this source archive directly to CasaOS.
+name: kubikomid-cctv-monitor
 services:
-  cctv-monitor:
-    image: docker.io/kubikomid/cctv-monitor:2.3.5
-    container_name: cctv-monitor
+  cctv:
+    image: docker.io/__DOCKERHUB_USER__/cctv-monitor:2.3.5-store.1
+    container_name: kubikomid-cctv-monitor
     network_mode: host
+    command: ["python","-m","uvicorn","app:app","--host","0.0.0.0","--port","8093","--workers","1","--no-access-log","--timeout-graceful-shutdown","10"]
+    init: true
     restart: unless-stopped
-    user: "${CCTV_UID:-1000}:${CCTV_GID:-1000}"
+    stop_grace_period: 60s
+    user: "1000:1000"
     environment:
-      TZ: "${TZ:-Asia/Jakarta}"
-      CCTV_ADMIN_PASSWORD: "${CCTV_ADMIN_PASSWORD:-}"
-      CCTV_VIEWER_PASSWORD: "${CCTV_VIEWER_PASSWORD:-}"
-      CCTV_MAX_LIVE: "${CCTV_MAX_LIVE:-32}"
-      CCTV_MAX_RECORD: "${CCTV_MAX_RECORD:-32}"
+      TZ: Asia/Jakarta
+      CCTV_STORE: "1"
+      CCTV_ADMIN_PASSWORD: ""
+      CCTV_VIEWER_PASSWORD: ""
       CCTV_DATA: /data
       CCTV_RECORDINGS: /recordings
+      CCTV_REQUIRE_MOUNT: "1"
+      CCTV_MAX_LIVE: "32"
+      CCTV_MAX_RECORD: "32"
     volumes:
+      - store_data:/data
       - type: bind
-        source: "${CCTV_DATA_DIR:-/DATA/AppData/cctv-monitor/data}"
-        target: /data
-        bind:
-          create_host_path: false
-      - type: bind
-        source: "${CCTV_RECORD_DIR:-/DATA/Media/CCTV}"
+        source: /DATA/Media/CCTV-Store
         target: /recordings
         bind:
-          create_host_path: false
-    init: true
-    stop_grace_period: 60s
+          create_host_path: true
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
+    cap_drop: [ALL]
     healthcheck:
-      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8092/health',timeout=5)"]
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8093/health',timeout=5)"]
       interval: 30s
-      timeout: 8s
+      timeout: 10s
       retries: 3
-      start_period: 20s
+      start_period: 30s
+    x-casaos:
+      volumes:
+        - container: /data
+          description:
+            en_us: Separate persistent database; do not replace with an active older database.
+        - container: /recordings
+          description:
+            en_us: Map a verified HDD/NAS, writable by UID/GID 1000. Recording is blocked until verified.
+volumes:
+  store_data:
+    name: kubikomid_cctv_monitor_store_data
 x-casaos:
-  architectures:
-    - amd64
-    - arm64
-  main: cctv-monitor
-  category: Utilities
+  id: com.kubikomid.cctvmonitor
+  main: cctv
   title:
     en_us: CCTV Monitoring Professional
+    en_US: CCTV Monitoring Professional
+    id_ID: CCTV Monitoring Professional
   tagline:
-    en_us: CCTV Live View and Recording
+    en_us: LAN camera live view, recording and playback
+    en_US: LAN camera live view, recording and playback
+    id_ID: Monitoring CCTV, rekaman dan playback
   description:
-    en_us: LAN camera monitoring, ONVIF discovery, PTZ, recording and playback.
-  scheme: http
-  port_map: "8092"
+    en_us: "Multi-camera monitoring with ONVIF, PTZ, users and storage recovery. One-time administrator setup. Separate database; recording requires a verified writable external volume."
+    en_US: "Multi-camera monitoring with ONVIF, PTZ, users and storage recovery. One-time administrator setup. Separate database; recording requires a verified writable external volume."
+    id_ID: "Monitoring banyak kamera, ONVIF, PTZ, pengguna, storage recovery. Setup admin dengan kode sekali pakai. Database terpisah; rekaman memerlukan volume eksternal terverifikasi dan bisa ditulis."
+  developer: KUBIKOMID
+  author: KUBIKOMID
+  category: Utilities
+  architectures: [amd64, arm64]
+  icon: __ICON_URL__
+  version: "2.3.5-store.1"
   index: /
+  port_map: "8093"
+  scheme: http
+  store_app_id: kubikomid-cctv-monitor
+  tips:
+    before_install:
+      en_us: "Fresh separate data. From the CasaOS host terminal, run sudo docker exec kubikomid-cctv-monitor cat /data/.setup-code. Enter this code and a new administrator password on the first web page. Port 8093. Recording stays blocked until a verified writable HDD/NAS is configured. Do not expose HTTP publicly."
+      en_US: "Fresh separate data. From the CasaOS host terminal, run sudo docker exec kubikomid-cctv-monitor cat /data/.setup-code. Enter this code and a new administrator password on the first web page. Port 8093. Recording stays blocked until a verified writable HDD/NAS is configured. Do not expose HTTP publicly."
+      id_ID: "Data baru terpisah. Ambil kode setup di terminal CasaOS: sudo docker exec kubikomid-cctv-monitor cat /data/.setup-code. Masukkan kode dan password admin baru di halaman awal. Port 8093. Rekaman diblokir sampai HDD/NAS terverifikasi dan bisa ditulis. Jangan membuka HTTP ke internet."

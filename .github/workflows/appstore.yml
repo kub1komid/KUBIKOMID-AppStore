@@ -12,7 +12,8 @@ concurrency:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,82 +23,108 @@ jobs:
         run: |
           python -m pip install -r images/sbi-pallet/requirements.txt PyYAML==6.0.3
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
-      - name: Native regression tests
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng ffmpeg
+      - name: Native SBI and catalogue regression tests
         run: python scripts/test_all.py
-      - name: Validate rendered catalogue and actual Compose
+      - name: Native CCTV regression and secure setup
+        run: |
+          python -m venv /tmp/cctv-venv
+          /tmp/cctv-venv/bin/python -m pip install -r images/cctv-monitor/requirements-docker.txt httpx==0.28.1
+          PATH="/tmp/cctv-venv/bin:$PATH" bash images/cctv-monitor/tests/run_native.sh
+      - name: Browser test first-run CCTV setup (mobile)
+        run: |
+          /tmp/cctv-venv/bin/python -m pip install playwright==1.56.0
+          /tmp/cctv-venv/bin/python -m playwright install --with-deps --only-shell chromium
+          /tmp/cctv-venv/bin/python images/cctv-monitor/tests/store_setup_browser.py
+      - name: Validate both rendered catalogue Compose files
         run: |
           python scripts/build_store.py --dockerhub-user testaccount --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_SHA"
           docker compose -f dist/docker-compose.yml config -q
-      - name: Build and test real Docker image
+          docker compose -f dist/CCTV-Monitor-Compose.yaml config -q
+      - name: Build and test both real Docker images
         run: |
           docker build -t sbi-pallet-store-ci:local images/sbi-pallet
           python scripts/smoke_docker.py sbi-pallet-store-ci:local
+          docker build -t cctv-store-ci:local images/cctv-monitor
+          bash images/cctv-monitor/tests/smoke_docker.sh cctv-store-ci:local
+          python scripts/smoke_cctv_store.py cctv-store-ci:local
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     environment: DOCKERHUB_USERNAME
     permissions:
       contents: write
     env:
       DOCKERHUB_USER: kubikomid
-      IMAGE_TAG: "3.6.4-store.1"
-      STORE_TAG: "v1.0.1"
+      SBI_IMAGE: docker.io/kubikomid/sbi-pallet-management:3.6.4-store.1
+      CCTV_IMAGE: docker.io/kubikomid/cctv-monitor:2.3.5-store.1
+      STORE_TAG: v1.0.2
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check release settings
+      - name: Check release settings and existing SBI image
         env:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ "$DOCKERHUB_USER" != "kubikomid" ]]; then
-            echo "Unexpected Docker Hub username; expected kubikomid."
-            exit 1
-          fi
-          if [[ -z "$DOCKERHUB_TOKEN" ]]; then
-            echo "Missing DOCKERHUB_TOKEN in GitHub environment DOCKERHUB_USERNAME."
-            exit 1
-          fi
+          test -n "$DOCKERHUB_TOKEN" || { echo 'Missing DOCKERHUB_TOKEN'; exit 1; }
           if gh release view "$STORE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release already exists. Bump store and image version for a new release."
+            echo 'Release exists; bump catalogue version instead of replacing it.'
             exit 1
           fi
+          # Existing SBI tag is deliberately not rebuilt or overwritten.
+          docker manifest inspect "$SBI_IMAGE" > /tmp/sbi-manifest.json
           python scripts/build_store.py --dockerhub-user "$DOCKERHUB_USER" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_SHA"
           docker compose -f dist/docker-compose.yml config -q
+          docker compose -f dist/CCTV-Monitor-Compose.yaml config -q
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           username: ${{ env.DOCKERHUB_USER }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Build and push tagged multi-architecture image
+      - name: Prevent overwriting a published CCTV tag
+        run: |
+          if docker manifest inspect "$CCTV_IMAGE" >/dev/null 2>&1; then
+            echo 'CCTV image tag exists; use a new version or verify a partial publish manually.'
+            exit 1
+          fi
+      - name: Build and push CCTV Store multi-architecture image
         uses: docker/build-push-action@v6
         with:
-          context: images/sbi-pallet
+          context: images/cctv-monitor
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: docker.io/${{ env.DOCKERHUB_USER }}/sbi-pallet-management:3.6.4-store.1
+          tags: ${{ env.CCTV_IMAGE }}
           provenance: false
-      - name: Verify published image is publicly readable
+      - name: Verify both published images are publicly readable
         run: |
           set -euo pipefail
           docker logout
-          docker manifest inspect "docker.io/$DOCKERHUB_USER/sbi-pallet-management:$IMAGE_TAG" > /tmp/image-manifest.json
+          docker manifest inspect "$SBI_IMAGE" > /tmp/sbi-manifest.json
+          docker manifest inspect "$CCTV_IMAGE" > /tmp/cctv-manifest.json
           python - <<'PY'
           import json
-          m=json.load(open('/tmp/image-manifest.json'))
-          arches={x.get('platform',{}).get('architecture') for x in m.get('manifests',[]) if x.get('platform',{}).get('os')=='linux'}
-          assert {'amd64','arm64'}.issubset(arches), f'Missing architectures: {arches}'
-          print('Public amd64/arm64 manifest verified.')
+          for app in ('sbi','cctv'):
+              m=json.load(open('/tmp/'+app+'-manifest.json'))
+              arches={x.get('platform',{}).get('architecture') for x in m.get('manifests',[]) if x.get('platform',{}).get('os')=='linux'}
+              assert {'amd64','arm64'}.issubset(arches), f'{app} missing architectures: {arches}'
+              print(f'Public {app} amd64/arm64 manifest verified.')
           PY
-      - name: Publish CasaOS catalogue release
+      - name: Test both registry images before publishing catalogue
+        run: |
+          python -m pip install PyYAML==6.0.3
+          docker pull "$SBI_IMAGE"
+          python scripts/smoke_docker.py "$SBI_IMAGE"
+          docker pull "$CCTV_IMAGE"
+          python scripts/smoke_cctv_store.py "$CCTV_IMAGE"
+      - name: Publish CasaOS catalogue V1.0.2 as latest
         run: |
           set -euo pipefail
           gh release create "$STORE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "KUBIKOMID App Store V1.0.1" \
-            --notes "SBI Pallet Management 3.6.4 Store Edition: admin backup upload and validated full restore, safety snapshot, login reset. Same persistent volume; old release remains available." \
-            dist/KUBIKOMID-AppStore.zip dist/docker-compose.yml dist/sbi-pallet-icon.png
-
+            --latest=true --title "KUBIKOMID App Store V1.0.2" \
+            --notes "SBI Pallet Management 3.6.4-store.1 unchanged. Added CCTV Monitoring Professional 2.3.5-store.1, port 8093, separate database, secure one-time setup, verified storage guard. Legacy CasaOS ZIP catalogue. Existing installations are not replaced." \
+            dist/KUBIKOMID-AppStore.zip dist/docker-compose.yml dist/sbi-pallet-icon.png dist/CCTV-Monitor-Compose.yaml dist/cctv-monitor-icon.png

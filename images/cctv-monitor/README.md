@@ -4,7 +4,7 @@ Distribusi source resmi di KUBIKOMID-AppStore, baseline CasaOS V2.3.5 Storage Re
 Tidak menyertakan source desktop Windows lama, database, rekaman, .env, API token, atau password produksi.
 
 Target image: `docker.io/kubikomid/cctv-monitor:2.3.5` (amd64, arm64).
-Image hanya dapat dipakai setelah workflow publish berhasil; tidak ada klaim bahwa tag telah terbit.
+Rilis manual 2.3.5 telah diterbitkan; edisi katalog menggunakan tag berbeda 2.3.5-store.1.
 
 ## Instalasi baru (CasaOS / Linux)
 
@@ -35,7 +35,9 @@ kelola instance tersebut dengan `docker compose -f compose.local.yaml`.
 - [Upgrade serta mitigasi HDD/Errno 107](docs/UPGRADE_ID.md)
 - [Hasil uji baseline (historis)](docs/BASELINE_TEST_RESULTS.txt)
 
-CasaOS memerlukan password awal dan volume rekaman yang benar, sehingga distribusi ini **bukan** instalasi katalog satu klik. Setelah install terminal, tambahkan container sebagai aplikasi eksternal bila CasaOS mendukung. Template Compose registry berada di sini dan Apps/CCTV-Monitor.
+## Edisi katalog CasaOS V1.0.2
+
+Edisi 2.3.5-store.1 memiliki container kubikomid-cctv-monitor, port 8093, cookie sesi terpisah dan named volume database baru. Install dari katalog dan ambil kode sekali pakai secara lokal: `sudo docker exec kubikomid-cctv-monitor cat /data/.setup-code`. Isi kode dan password baru pada halaman awal; username admin. Source manual lama tetap menggunakan port 8092, akun dan bind lama; tidak dimigrasikan atau diubah otomatis. Storage rekaman belum siap sampai mount eksternal diverifikasi dan dapat ditulis; aplikasi tidak menandai folder kosong secara otomatis. Baca [README utama](../../README.md) dan [template katalog](../../Apps/CCTV-Monitor/README.md).
 
 ## Pengembangan
 `server/` API, storage, accounts, ONVIF dan frontend statis; `host/` watchdog host opsional; `tests/` regresi; `docs/` dokumentasi. Image hanya menyalin server/ dan requirements. Jangan expose HTTP ke internet; gunakan VPN/HTTPS.
