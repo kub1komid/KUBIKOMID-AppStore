@@ -1,0 +1,55 @@
+name: cctv-monitor
+services:
+  cctv-monitor:
+    image: cctv-monitor-professional:2.3.5
+    build: .
+    container_name: cctv-monitor
+    network_mode: host
+    restart: unless-stopped
+    user: "${CCTV_UID:-1000}:${CCTV_GID:-1000}"
+    environment:
+      TZ: "${TZ:-Asia/Jakarta}"
+      CCTV_ADMIN_PASSWORD: "${CCTV_ADMIN_PASSWORD:-}"
+      CCTV_VIEWER_PASSWORD: "${CCTV_VIEWER_PASSWORD:-}"
+      CCTV_MAX_LIVE: "${CCTV_MAX_LIVE:-32}"
+      CCTV_MAX_RECORD: "${CCTV_MAX_RECORD:-32}"
+      CCTV_DATA: /data
+      CCTV_RECORDINGS: /recordings
+    volumes:
+      - type: bind
+        source: "${CCTV_DATA_DIR:-/DATA/AppData/cctv-monitor/data}"
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${CCTV_RECORD_DIR:-/DATA/Media/CCTV}"
+        target: /recordings
+        bind:
+          create_host_path: false
+    init: true
+    stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8092/health',timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 20s
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: cctv-monitor
+  category: Utilities
+  title:
+    en_us: CCTV Monitoring Professional
+  tagline:
+    en_us: CCTV Live View and Recording
+  description:
+    en_us: LAN camera monitoring, ONVIF discovery, PTZ, recording and playback.
+  scheme: http
+  port_map: "8092"
+  index: /

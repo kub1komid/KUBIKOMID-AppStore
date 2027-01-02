@@ -1,0 +1,17 @@
+CCTV Monitoring Professional V2.3.5 — Storage Recovery & Watchdog
+Baseline: V2.3.4 External HDD Auto Detection.
+
+PASS on Linux development environment:
+- Host watchdog policy/command simulation: 3 consecutive stale probes, UUID mismatch, stopped container, disabled auto-restart, cooldown and incident restart limit. Docker commands mocked; no host mount was changed.
+- Storage health monitor: Errno 107 classification, stale cached probe fail-closed, recovery count, full disk eligible for guarded overwrite.
+- Persistent manual Start intent, Stop cancellation, persisted continuous-schedule pause, additive table migration.
+- Real temporary filesystem and FFmpeg fixture: requested recording while mount offline stays queued with no MP4; restoring verified test mount triggers automatic recording, indexing and playback; Stop removes persistent intent.
+- Legacy mount rules, read-only/permissions, account migration/security, camera CRUD/reorder, schedule, safe indexed overwrite, live JPEG, snapshot/reconnect.
+- Menu placement and mobile geometry: 15,235 and 153 test cases.
+- Python, JS, Bash, Compose YAML and systemd unit syntax validation.
+
+NOT VERIFIED:
+- Real Docker restart + USB HDD/FUSE remount on physical CasaOS, hotplug, long I/O stalls, UUID enrollment on actual user's drive, 24/7 reliability.
+- Graphical browser and mobile visual tests. Docker unavailable here.
+- A genuinely failed HDD/network/power supply cannot be repaired by app. Automatic restart opt-in, only with healthy host and confirmed stale container. Manual remount/recreate may still be required.
+- Legacy manual recording must be started once after upgrade because V2.3.4 did not persist manual intent. Scheduled recordings resume when ready.
